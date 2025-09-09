@@ -1,0 +1,4 @@
+docker compile command:
+    docker build -t minimal-python-env .
+docker run command:
+    docker run --cpus="0.25" --memory="128m" -it --name minimal-env minimal-python-env /bin/sh

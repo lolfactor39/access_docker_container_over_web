@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Docker Terminal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- xterm.js libraries for a real terminal experience -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css" />
+    <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
+    <style>
+        .xterm-container {
+            width: 100%;
+            height: 100%;
+        }
+        .xterm .xterm-viewport {
+            overflow-y: hidden !important;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200 font-mono flex items-center justify-center min-h-screen">
+    <div class="w-full max-w-4xl mx-auto p-4 flex flex-col items-center justify-center">
+        <h1 class="text-1xl font-bold mb-6 text-white text-center">128mb RAM, 5gb Disk, 0.25 of CPU core</h1>
+        <div id="terminal-container" class="w-full h-[600px] bg-gray-800 rounded-lg p-4 shadow-xl border border-gray-700"></div>
+    </div>
+    
+    <script>
+        const terminalContainer = document.getElementById('terminal-container');
+        const term = new Terminal({
+            cursorBlink: true,
+            theme: {
+                background: '#1f2937', // bg-gray-800
+                foreground: '#e5e7eb', // text-gray-200
+                cursor: '#e5e7eb',
+                selectionBackground: '#4b5563',
+            }
+        });
+        const fitAddon = new FitAddon.FitAddon();
+        term.loadAddon(fitAddon);
+        
+        term.open(terminalContainer);
+        fitAddon.fit();
+
+        const protocol = (window.location.protocol === 'https:') ? 'wss:' : 'ws:';
+        const ws = new WebSocket(`${protocol}//localhost:3000`);
+
+        // Connect WebSocket to xterm.js
+        ws.onopen = () => {
+            console.log('WebSocket connection established.');
+            // Send initial resize event to the server
+            fitAddon.fit();
+        };
+
+        ws.onmessage = (event) => {
+            term.write(event.data);
+        };
+
+        ws.onclose = () => {
+            console.log('WebSocket connection closed.');
+            term.write('\n\rConnection to the server has been lost.');
+        };
+
+        // Send user input to the server
+        term.onData(data => {
+            if (ws.readyState === WebSocket.OPEN) {
+                // Send data as a JSON object to distinguish from resize events
+                ws.send(JSON.stringify({ type: 'input', value: data }));
+            }
+        });
+
+        // Handle window resize events
+        window.addEventListener('resize', () => {
+            fitAddon.fit();
+        });
+
+        // Handle terminal resize events and send to server
+        term.onResize(size => {
+            if (ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: 'resize',
+                    width: size.cols,
+                    height: size.rows
+                }));
+            }
+        });
+
+    </script>
+</body>
+</html>
